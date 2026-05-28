@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1A2C52">
+<title>نظام توريدات مواد البناء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<link rel="stylesheet" href="styles.css">
+<script>
+// stub: queues navigation until real navigate() is ready
+function navigate(page) { window._pendingNav = page; }
+</script>
+</head>
+<body>
+
+
+<!-- ══ Incomplete Receipts Modal ══ -->
+<div class="modal-overlay" id="incomplete-receipts-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header" style="background:linear-gradient(135deg,#1A2C52 0%,#1E3A6E 100%);border-bottom:none">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="background:rgba(255,255,255,0.12);border-radius:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">⏳</span>
+        <div>
+          <div class="modal-title" style="color:#fff">إيصالات تحت التكعيب / بدون سعر</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:2px">إيصالات كميتها صفر أو سعر الشراء / البيع ناقص — اضغط تعديل لإكمال البيانات</div>
+        </div>
+      </div>
+      <button class="modal-close" style="color:rgba(255,255,255,0.7)" onclick="closeModal('incomplete-receipts-modal')">✕</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <!-- فلاتر سريعة -->
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 16px;background:#f8faff;border-bottom:1px solid var(--sand-d);flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:600;color:var(--stone-d)">عرض:</span>
+        <button class="btn btn-sm btn-primary" id="inc-filter-all"    onclick="filterIncomplete('all')">الكل</button>
+        <button class="btn btn-sm btn-secondary" id="inc-filter-zero" onclick="filterIncomplete('zero')">🔢 كمية صفر</button>
+        <button class="btn btn-sm btn-secondary" id="inc-filter-price" onclick="filterIncomplete('price')">💲 بدون سعر</button>
+        <span id="inc-modal-count" style="margin-right:auto;font-size:12px;color:var(--muted)"></span>
+      </div>
+      <!-- قائمة الإيصالات -->
+      <div style="max-height:60vh;overflow-y:auto;padding:14px 16px" id="incomplete-receipts-list">
+        <div style="text-align:center;color:var(--muted);padding:32px">جاري التحميل...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SIDEBAR ══ -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">🏗️</div>
+    <h1>نظام توريدات<br>مواد البناء</h1>
+    <p>إدارة متكاملة للتوريدات</p>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">الرئيسية</div>
+    <div class="nav-item active" onclick="navigate('dashboard')">
+      <span class="nav-icon">📊</span> لوحة التحكم
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">التشغيل اليومي</div>
+    <div class="nav-item" onclick="navigate('receipts')">
+      <span class="nav-icon">🧾</span> ايصالات التعتيق
+    </div>
+    <div class="nav-item" onclick="navigate('invoices')">
+      <span class="nav-icon">📋</span> المستخلصات والفواتير
+    </div>
+    <div class="nav-item" onclick="navigate('quarry-ledger')">
+      <span class="nav-icon">⛏️</span> حساب الكسارات
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">الإعدادات والبيانات</div>
+    <div class="nav-item" onclick="navigate('clients')">
+      <span class="nav-icon">👤</span> العملاء
+    </div>
+    <div class="nav-item" onclick="navigate('sites')">
+      <span class="nav-icon">📍</span> المواقع وأسعارها
+    </div>
+    <div class="nav-item" onclick="navigate('suppliers')">
+      <span class="nav-icon">🚛</span> الموردون
+    </div>
+    <div class="nav-item" onclick="navigate('trucks')">
+      <span class="nav-icon">🚜</span> السيارات (جرار/مقطورة)
+    </div>
+    <div class="nav-item" onclick="navigate('materials')">
+      <span class="nav-icon">🪨</span> الخامات
+    </div>
+    <div class="nav-item" onclick="navigate('quarries')">
+      <span class="nav-icon">🏔️</span> الكسارات والمحاجر
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">المالية والحسابات</div>
+    <div class="nav-item" onclick="navigate('client-account')">
+      <span class="nav-icon">🧮</span> حساب العملاء
+    </div>
+    <div class="nav-item" onclick="navigate('supplier-account')">
+      <span class="nav-icon">🏦</span> حساب الموردين
+    </div>
+    <div class="nav-item" onclick="navigate('expenses')">
+      <span class="nav-icon">💸</span> المصروفات
+    </div>
+    <div class="nav-item" onclick="navigate('reports')">
+      <span class="nav-icon">📈</span> التقارير
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">النظام</div>
+    <div class="nav-item" onclick="navigate('settings')">
+      <span class="nav-icon">⚙️</span> الإعدادات
+    </div>
+  </div>
+
+  <div class="sidebar-footer" id="sidebar-footer-info">
+    نظام إدارة التوريدات v1.0
+  </div>
+</nav>
+
+<!-- Mobile sidebar overlay -->
+<div id="sidebar-overlay" onclick="closeSidebar()"
+  style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999"></div>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <button id="hamburger-btn" onclick="toggleSidebar()"
+      style="display:none;background:none;border:none;font-size:22px;cursor:pointer;padding:4px 8px;color:var(--earth);flex-shrink:0;line-height:1"
+      title="القائمة">☰</button>
+    <button id="back-to-dash-btn" onclick="navigate('dashboard')"
+      class="back-dash-btn hidden"
+      title="العودة للداشبورد">🏠 <span>رئيسية</span></button>
+    <div>
+      <div class="topbar-title" id="page-title">لوحة التحكم</div>
+      <div class="topbar-subtitle" id="page-subtitle">نظرة عامة على العمليات</div>
+    </div>
+    <div class="topbar-actions">
+      <span id="db-status" style="font-size:12px; color: var(--muted);">⏳ جاري التحميل...</span>
+      <button class="btn btn-secondary btn-sm" onclick="printCurrentPage()" title="طباعة">🖨 <span class="btn-print-text">طباعة</span></button>
+      <button class="btn btn-primary btn-sm" id="quick-add-btn" onclick="navigate('receipts'); setTimeout(()=>openModal('receipt-modal'),200)">
+        ＋ <span class="btn-text">إيصال جديد</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ PAGES ══ -->
+  <div class="content">
+
+    <!-- ── Dashboard ── -->
+    <div class="page active" id="page-dashboard">
+
+      <!-- Date Filter Bar -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;background:var(--white);padding:12px 16px;border-radius:var(--radius);border:1px solid var(--sand-d);box-shadow:var(--shadow);flex-wrap:wrap">
+        <span style="font-size:13px;font-weight:600;color:var(--stone-d)">📅 الفترة:</span>
+        <input type="date" id="dash-from" class="search-input" style="flex:0;min-width:140px" onchange="refreshDashboard()">
+        <span style="color:var(--muted)">←</span>
+        <input type="date" id="dash-to" class="search-input" style="flex:0;min-width:140px" onchange="refreshDashboard()">
+        <button class="btn btn-secondary btn-sm" onclick="dashSetPeriod('today')">اليوم</button>
+        <button class="btn btn-secondary btn-sm" onclick="dashSetPeriod('week')">هذا الأسبوع</button>
+        <button class="btn btn-secondary btn-sm" onclick="dashSetPeriod('month')">هذا الشهر</button>
+        <button class="btn btn-secondary btn-sm" onclick="dashSetPeriod('year')">هذه السنة</button>
+        <button class="btn btn-primary btn-sm" onclick="dashSetPeriod('all')">الكل</button>
+        <span id="dash-period-label" style="font-size:12px;color:var(--muted);margin-right:auto"></span>
+      </div>
+
+      <!-- Row 1: KPI Cards -->
+      <div class="dash-grid-4" id="dash-kpi-grid">
+        <!-- إيصالات الفترة -->
+        <div class="stat-card" style="cursor:pointer" onclick="navigate('receipts')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div class="stat-label">إيصالات الفترة</div>
+            <span style="font-size:22px">🧾</span>
+          </div>
+          <div class="stat-value" id="stat-receipts-count">—</div>
+          <div class="stat-sub" id="stat-receipts-sub">جاري التحميل...</div>
+        </div>
+        <!-- إجمالي الكميات -->
+        <div class="stat-card teal" style="cursor:pointer" onclick="navigate('receipts')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div class="stat-label">إجمالي الكميات</div>
+            <span style="font-size:22px">⚖️</span>
+          </div>
+          <div class="stat-value" id="stat-total-cubic">—</div>
+          <div class="stat-sub">م³ صافي</div>
+        </div>
+        <!-- تكلفة ايصالات التعتيق -->
+        <div class="stat-card gold" style="cursor:pointer" onclick="navigate('receipts')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div class="stat-label">تكلفة ايصالات التعتيق</div>
+            <span style="font-size:22px">🧮</span>
+          </div>
+          <div class="stat-value" id="stat-total-revenue" style="font-size:18px">—</div>
+          <div class="stat-sub" id="stat-revenue-sub">جنيه (بسعر الشراء)</div>
+        </div>
+        <!-- إيصالات تحت التكعيب / بدون سعر -->
+        <div class="stat-card stone" style="cursor:pointer" onclick="openIncompleteReceiptsModal()" id="stat-incomplete-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div class="stat-label">تحت التكعيب / بدون سعر</div>
+            <span style="font-size:22px">⏳</span>
+          </div>
+          <div class="stat-value" id="stat-incomplete-count">—</div>
+          <div class="stat-sub" id="stat-incomplete-sub">إيصال يحتاج مراجعة</div>
+        </div>
+      </div>
+
+      <!-- Row 2: Financial KPIs -->
+      <div class="dash-grid-4">
+
+        <!-- ما تم تسليمه ولم يُستخلص بعد -->
+        <div style="background:var(--white);border-radius:var(--radius);padding:16px;border:1px solid var(--sand-d);box-shadow:var(--shadow);border-right:4px solid var(--rust);cursor:pointer" onclick="navigate('invoices')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div class="stat-label">تسليمات بدون مستخلص</div>
+            <span style="font-size:18px">📦</span>
+          </div>
+          <div style="font-size:20px;font-weight:700;color:var(--rust);margin:4px 0" id="stat-unbilled-amount">—</div>
+          <div class="stat-sub" id="stat-unbilled-sub">جنيه — <span id="stat-unbilled-count">—</span> إيصال</div>
+        </div>
+
+        <!-- مستحق من العملاء حسب المستخلصات -->
+        <div style="background:var(--white);border-radius:var(--radius);padding:16px;border:1px solid var(--sand-d);box-shadow:var(--shadow);border-right:4px solid var(--danger);cursor:pointer" onclick="navigate('client-account')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div class="stat-label">مستحق من العملاء حسب المستخلصات</div>
+            <span style="font-size:18px">💳</span>
+          </div>
+          <div style="font-size:20px;font-weight:700;color:var(--danger);margin:4px 0" id="stat-client-balance">—</div>
+          <div class="stat-sub" id="stat-client-balance-sub">جنيه (افتتاحي + مستخلصات − مدفوعات)</div>
+        </div>
+
+        <!-- مستحقات الموردين -->
+        <div style="background:var(--white);border-radius:var(--radius);padding:16px;border:1px solid var(--sand-d);box-shadow:var(--shadow);border-right:4px solid var(--teal);cursor:pointer" onclick="navigate('supplier-account')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div class="stat-label">مستحقات الموردين</div>
+            <span style="font-size:18px">🚛</span>
+          </div>
+          <div style="font-size:20px;font-weight:700;color:var(--teal);margin:4px 0" id="stat-supplier-balance">—</div>
+          <div class="stat-sub">جنيه نولون مستحق</div>
+        </div>
+
+        <!-- مصروفات -->
+        <div style="background:var(--white);border-radius:var(--radius);padding:16px;border:1px solid var(--sand-d);box-shadow:var(--shadow);border-right:4px solid var(--gold);cursor:pointer" onclick="navigate('expenses')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div class="stat-label">المصروفات</div>
+            <span style="font-size:18px">💸</span>
+          </div>
+          <div style="font-size:20px;font-weight:700;color:var(--gold);margin:4px 0" id="stat-expenses-total">—</div>
+          <div class="stat-sub">جنيه في الفترة</div>
+        </div>
+      </div>
+
+      <!-- Row 3+4: تسليمات غير مستخلصة + أرصدة الموردين جنب بعض -->
+      <div class="dash-grid-2">
+
+        <!-- تسليمات لم تُستخلص بعد -->
+        <div class="card" style="overflow:hidden">
+          <div class="card-header" style="background:linear-gradient(135deg,#1A2C52 0%,#1E3A6E 100%);border-bottom:none;padding:16px 18px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="background:rgba(255,255,255,0.12);border-radius:10px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">📦</span>
+              <div>
+                <div style="color:#fff;font-size:14px;font-weight:700">تسليمات لم تُستخلص بعد</div>
+                <div style="color:rgba(255,255,255,0.55);font-size:10px;margin-top:1px">مجمّعة حسب العميل — كل الفترات</div>
+              </div>
+            </div>
+            <button class="btn btn-sm" onclick="navigate('invoices')" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);flex-shrink:0;font-size:11px">إنشاء مستخلص ←</button>
+          </div>
+          <div style="padding:16px;max-height:380px;overflow-y:auto" id="dash-unbilled-by-client">
+            <div style="text-align:center;color:var(--muted);padding:16px">جاري التحميل...</div>
+          </div>
+        </div>
+
+        <!-- أرصدة الموردين المستحقة -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">💳 أرصدة الموردين المستحقة</span>
+            <button class="btn btn-ghost btn-sm" onclick="navigate('supplier-account')">التفاصيل ←</button>
+          </div>
+          <div style="padding:16px;max-height:380px;overflow-y:auto" id="dash-supplier-balances">
+            <div style="text-align:center;color:var(--muted);padding:20px">جاري التحميل...</div>
+          </div>
+        </div>
+
+      </div>
+
+            <!-- Row 5: Invoices Status + Unpaid Alerts -->
+      <div class="dash-grid-2">
+
+        <!-- Invoices Status -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">📋 حالة الفواتير</span>
+            <button class="btn btn-ghost btn-sm" onclick="navigate('invoices')">عرض الكل ←</button>
+          </div>
+          <div style="padding:16px" id="dash-invoices-status">
+            <div style="text-align:center;color:var(--muted);padding:20px">جاري التحميل...</div>
+          </div>
+        </div>
+
+        <!-- Recent Expenses -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">💸 آخر المصروفات</span>
+            <button class="btn btn-ghost btn-sm" onclick="navigate('expenses')">عرض الكل ←</button>
+          </div>
+          <div style="padding:16px" id="dash-recent-expenses">
+            <div style="text-align:center;color:var(--muted);padding:20px">جاري التحميل...</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Row 6: آخر المدفوعات والعهد للموردين -->
+      <div class="card" style="overflow:hidden">
+        <div class="card-header" style="background:linear-gradient(135deg,#0c4a6e 0%,#0369a1 100%);border-bottom:none;padding:16px 18px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="background:rgba(255,255,255,0.14);border-radius:10px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">💰</span>
+            <div>
+              <div style="color:#fff;font-size:14px;font-weight:700">آخر المدفوعات والعهد للموردين</div>
+              <div style="color:rgba(255,255,255,0.55);font-size:10px;margin-top:1px">آخر 20 عملية صرف — نقدية / عهدة / تحويل</div>
+            </div>
+          </div>
+          <button class="btn btn-sm" onclick="navigate('supplier-account')" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);flex-shrink:0;font-size:11px">كشف الحساب ←</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table style="font-size:13px">
+            <thead>
+              <tr>
+                <th style="white-space:nowrap">التاريخ</th>
+                <th>المورد</th>
+                <th style="text-align:center">النوع</th>
+                <th style="text-align:center">المبلغ</th>
+                <th>المرجع / الملاحظة</th>
+              </tr>
+            </thead>
+            <tbody id="dash-supplier-payments-tbody">
+              <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted)">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="dash-supplier-payments-footer" style="padding:10px 16px;background:#f0f9ff;border-top:1px solid var(--sand-d);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <span style="font-size:12px;color:var(--muted)" id="dash-sup-pay-count">—</span>
+          <div style="display:flex;gap:16px;flex-wrap:wrap">
+            <span style="font-size:12px;color:var(--ink)">نقدي: <strong id="dash-sup-pay-cash" style="color:var(--teal)">—</strong> ج</span>
+            <span style="font-size:12px;color:var(--ink)">عهدة: <strong id="dash-sup-pay-custody" style="color:var(--gold)">—</strong> ج</span>
+            <span style="font-size:12px;color:var(--ink)">تحويل: <strong id="dash-sup-pay-transfer" style="color:var(--stone-d)">—</strong> ج</span>
+            <span style="font-size:13px;font-weight:800;color:var(--rust)">الإجمالي: <strong id="dash-sup-pay-total">—</strong> ج</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 7: Recent Receipts -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🧾 آخر الإيصالات المُدخلة</span>
+          <button class="btn btn-ghost btn-sm" onclick="navigate('receipts')">عرض الكل ←</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>رقم الايصال</th>
+                <th>تاريخ التحميل</th>
+                <th>العميل / الموقع</th>
+                <th>الخامة</th>
+                <th>النوع</th>
+                <th>صافي م³</th>
+                <th>الإجمالي</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-recent-tbody">
+              <tr><td colspan="8" style="text-align:center;padding:24px;color:var(--muted)">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── Receipts ── -->
+    <div class="page" id="page-receipts">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث برقم الايصال، العميل، الموقع..." id="receipts-search" oninput="renderReceipts()">
+        <input type="text" class="search-input" style="flex:0;min-width:160px" placeholder="🚛 رقم السيارة / التريلة" id="receipts-truck-filter" oninput="renderReceipts()">
+        <!-- نوع الايصال: checkbox group -->
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sand);border:1.5px solid var(--sand-dd);border-radius:10px;padding:6px 12px;font-size:12.5px">
+          <span style="color:var(--muted);font-size:11px;white-space:nowrap">النوع:</span>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="type-cb" value="transport_only" onchange="renderReceipts()"> نولون فقط</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="type-cb" value="full_supply"     onchange="renderReceipts()"> شامل</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="type-cb" value="material_only"   onchange="renderReceipts()"> حجر فقط</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="type-cb" value="stone_transport"  onchange="renderReceipts()"> حجر + مشال</label>
+        </div>
+        <input type="date" class="search-input" style="flex:0" id="receipts-date-filter" onchange="renderReceipts()" title="فلتر بتاريخ الإدخال">
+        <button class="btn btn-primary" onclick="openModal('receipt-modal'); resetReceiptForm()">＋ إيصال جديد</button>
+        <button class="btn btn-secondary" onclick="exportReceiptsCSV()">⬇ تصدير CSV</button>
+        <button class="btn btn-teal" onclick="document.getElementById('bulk-upload-excel').click()" title="رفع ايصالات من ملف Excel دفعة واحدة">📤 رفع Excel</button>
+        <input type="file" id="bulk-upload-excel" accept=".xlsx,.xls" style="display:none" onchange="bulkImportReceipts(event)">
+        <button class="btn btn-secondary" id="bulk-select-btn" onclick="toggleBulkSelectMode()" title="تحديد ايصالات للتعديل أو الحذف الجماعي">☑ تحديد</button>
+        <button class="btn btn-teal" id="bulk-edit-btn" onclick="openBulkEditModal()" style="display:none">✏️ تعديل المحدد (<span id="bulk-edit-count">0</span>)</button>
+        <button class="btn btn-danger" id="bulk-delete-btn" onclick="bulkDeleteSelected()" style="display:none">🗑 حذف المحدد (<span id="bulk-selected-count">0</span>)</button>
+        <button class="btn btn-ghost" id="bulk-cancel-btn" onclick="toggleBulkSelectMode()" style="display:none">إلغاء</button>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="card-header">
+          <span class="card-title">ايصالات التعتيق</span>
+          <span id="receipts-count" class="badge badge-muted">0 إيصال</span>
+        </div>
+        <div id="receipts-tbody" style="padding:16px;display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+    </div>
+
+    <!-- ── Clients ── -->
+    <div class="page" id="page-clients">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث بالاسم أو التليفون..." id="clients-search" oninput="renderClients()">
+        <button class="btn btn-primary" onclick="openModal('client-modal'); resetForm('client-form')">＋ عميل جديد</button>
+        <button class="btn btn-secondary" onclick="openMergeClientsModal()" title="دمج عميلين مكررين">🔀 دمج مكررات</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">العملاء</span>
+          <span id="clients-count" class="badge badge-muted">0 عميل</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>الاسم</th><th>التليفون</th><th>الرقم الضريبي</th><th>عدد المواقع</th><th>إجمالي الرصيد</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="clients-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Sites ── -->
+    <div class="page" id="page-sites">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث بالموقع أو العميل..." id="sites-search" oninput="renderSites()">
+        <select class="search-input" style="flex:0;min-width:180px" id="sites-client-filter" onchange="renderSites()">
+          <option value="">كل العملاء</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('site-modal'); resetForm('site-form')">＋ موقع جديد</button>
+        <button class="btn btn-secondary" onclick="openDbDiagnostic()" title="تشخيص وإصلاح قاعدة البيانات">🔧 تشخيص DB</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">المواقع وأسعار التوريد</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>اسم الموقع</th><th>العميل</th><th>الموقع</th><th>المسؤول</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="sites-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Suppliers ── -->
+    <div class="page" id="page-suppliers">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث بالاسم..." id="suppliers-search" oninput="renderSuppliers()">
+        <button class="btn btn-primary" onclick="openModal('supplier-modal'); resetForm('supplier-form')">＋ مورد جديد</button>
+        <button class="btn btn-secondary" onclick="openMergeSuppliersModal()" title="دمج موردين بنفس الاسم">🔀 دمج مكررات</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">الموردون</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>الاسم</th><th>التليفون</th><th>عدد السيارات</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="suppliers-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Trucks ── -->
+    <div class="page" id="page-trucks">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث برقم اللوحة..." id="trucks-search" oninput="renderTrucks()">
+        <button class="btn btn-primary" onclick="openModal('truck-modal'); resetForm('truck-form')">＋ سيارة جديدة</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">السيارات (جرار + مقطورة)</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>رقم الجرار</th><th>رقم المقطورة</th><th>التكعيب (م³)</th><th>المورد</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="trucks-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Materials ── -->
+    <div class="page" id="page-materials">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث باسم الخامة..." id="materials-search" oninput="renderMaterials()">
+        <button class="btn btn-primary" onclick="openModal('material-modal'); resetForm('material-form')">＋ خامة جديدة</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">أنواع الخامات</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>اسم الخامة</th><th>الصنف</th><th>الوحدة</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="materials-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Quarries ── -->
+    <div class="page" id="page-quarries">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث بالاسم..." id="quarries-search" oninput="renderQuarries()">
+        <button class="btn btn-primary" onclick="openModal('quarry-modal'); resetForm('quarry-form')">＋ كسارة / محجر جديد</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">الكسارات والمحاجر</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>الاسم</th><th>النوع</th><th>الموقع</th><th>جهة الاتصال</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="quarries-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Invoices ── -->
+    <div class="page" id="page-invoices">
+      <!-- شريط البحث الرئيسي -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header" style="background:linear-gradient(135deg,#1A2C52 0%,#1E3A6E 100%)">
+          <span class="card-title" style="color:#fff">🔍 بحث في المستخلصات والفواتير</span>
+          <button class="btn btn-secondary btn-sm" onclick="resetInvoicesFilter()">↺ إعادة تعيين</button>
+        </div>
+        <div style="padding:16px">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+            <div class="field">
+              <label>العميل</label>
+              <select id="inv-filter-client" onchange="renderInvoices()">
+                <option value="">كل العملاء</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>من تاريخ</label>
+              <input type="date" id="inv-filter-from" onchange="renderInvoices()">
+            </div>
+            <div class="field">
+              <label>إلى تاريخ</label>
+              <input type="date" id="inv-filter-to" onchange="renderInvoices()">
+            </div>
+            <div class="field">
+              <label>الحالة</label>
+              <select id="invoices-status-filter" onchange="renderInvoices()">
+                <option value="">كل الحالات</option>
+                <option value="draft">مسودة</option>
+                <option value="sent">مُرسلة</option>
+                <option value="partial">مدفوعة جزئياً</option>
+                <option value="paid">مدفوعة كاملاً</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <input type="text" class="search-input" style="flex:1;min-width:200px" placeholder="🔍 بحث برقم الفاتورة..." id="invoices-search" oninput="renderInvoices()">
+            <button class="btn btn-primary" onclick="openModal('invoice-modal'); resetInvoiceForm()">＋ مستخلص جديد</button>
+            <button class="btn btn-secondary" id="inv-print-results-btn" onclick="printInvoicesResults()" style="display:none">🖨 طباعة النتائج</button>
+          </div>
+        </div>
+      </div>
+      <!-- إحصائيات نتيجة البحث -->
+      <div id="inv-search-stats" style="display:none;margin-bottom:16px">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+          <div class="stat-card"><div class="stat-label">عدد الفواتير</div><div class="stat-value" id="inv-stat-count">0</div></div>
+          <div class="stat-card teal"><div class="stat-label">إجمالي الفواتير</div><div class="stat-value" id="inv-stat-total">0</div></div>
+          <div class="stat-card gold"><div class="stat-label">إجمالي المدفوع</div><div class="stat-value" id="inv-stat-paid">0</div></div>
+          <div class="stat-card" style="border-right:4px solid var(--danger)"><div class="stat-label">إجمالي المتبقي</div><div class="stat-value" id="inv-stat-remaining" style="color:var(--danger)">0</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">المستخلصات والفواتير</span>
+          <span id="invoices-count-badge" class="badge badge-muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>رقم الفاتورة</th><th>تاريخ الإصدار</th><th>العميل</th><th>الموقع</th><th>الفترة</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="invoices-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Quarry Ledger ── -->
+    <div class="page" id="page-quarry-ledger">
+      <div class="alert alert-info">⛏️ هذا القسم خاص بتتبع الخامات المسحوبة من الكسارات/المحاجر (نوع توريد: حجر فقط) لمحاسبتها بشكل دوري.</div>
+      <div class="filter-bar">
+        <select class="search-input" style="flex:0;min-width:200px" id="ledger-quarry-filter" onchange="renderQuarryLedger()">
+          <option value="">كل الكسارات</option>
+        </select>
+        <input type="date" class="search-input" style="flex:0" id="ledger-from" onchange="renderQuarryLedger()" placeholder="من">
+        <input type="date" class="search-input" style="flex:0" id="ledger-to" onchange="renderQuarryLedger()" placeholder="إلى">
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">
+        <div class="stat-card">
+          <div class="stat-label">إجمالي الكميات المسحوبة (م³)</div>
+          <div class="stat-value" id="ledger-total-qty">0</div>
+        </div>
+        <div class="stat-card teal">
+          <div class="stat-label">إجمالي المبالغ</div>
+          <div class="stat-value" id="ledger-total-amt">0</div>
+        </div>
+        <div class="stat-card gold">
+          <div class="stat-label">عدد الرحلات</div>
+          <div class="stat-value" id="ledger-count">0</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">حساب الكسارة / المحجر</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>تاريخ الإدخال</th><th>رقم الايصال</th><th>الكسارة</th><th>الخامة</th><th>الكمية م³</th><th>سعر الوحدة</th><th>الإجمالي</th></tr>
+            </thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Expenses ── -->
+    <div class="page" id="page-expenses">
+      <div class="filter-bar">
+        <input type="text" class="search-input" placeholder="🔍 بحث بالوصف..." id="expenses-search" oninput="renderExpenses()">
+        <button class="btn btn-primary" onclick="openModal('expense-modal'); resetForm('expense-form')">＋ مصروف جديد</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">المصروفات</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>التاريخ</th><th>الفئة</th><th>الوصف</th><th>المبلغ</th><th>المورد</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="expenses-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Reports ── -->
+    <div class="page" id="page-reports">
+
+      <!-- Report Tabs -->
+      <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" id="rtab-pl" onclick="rTab('pl',this)">📊 الأرباح والخسائر</button>
+        <button class="btn btn-secondary btn-sm" id="rtab-daily" onclick="rTab('daily',this)">📄 كشف العميل اليومي</button>
+        <button class="btn btn-secondary btn-sm" id="rtab-site" onclick="rTab('site',this)">📋 كشف الموقع</button>
+      </div>
+
+      <!-- ═══ P&L Tab ═══ -->
+      <div id="rtab-content-pl">
+        <div class="card" style="padding:20px;margin-bottom:16px">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <span style="font-size:14px;font-weight:700;color:var(--stone-d)">📅 الفترة:</span>
+            <input type="date" id="pl-from" class="search-input" style="flex:0;min-width:145px">
+            <span style="color:var(--muted)">←</span>
+            <input type="date" id="pl-to" class="search-input" style="flex:0;min-width:145px">
+            <button class="btn btn-secondary btn-sm" onclick="plSetPeriod('month')">هذا الشهر</button>
+            <button class="btn btn-secondary btn-sm" onclick="plSetPeriod('quarter')">هذا الربع</button>
+            <button class="btn btn-secondary btn-sm" onclick="plSetPeriod('year')">هذه السنة</button>
+            <button class="btn btn-primary btn-sm" onclick="plSetPeriod('all')">الكل</button>
+            <button class="btn btn-teal" style="margin-right:auto" onclick="generatePL()">⚙️ توليد التقرير</button>
+            <button class="btn btn-secondary btn-sm" id="pl-print-btn" style="display:none" onclick="printPLReport()">🖨 طباعة</button>
+          </div>
+        </div>
+        <div id="pl-output" style="display:none"></div>
+      </div>
+
+      <!-- ═══ Daily Tab ═══ -->
+      <div id="rtab-content-daily" style="display:none">
+        <div class="card" style="padding:20px">
+          <div class="card-title" style="margin-bottom:16px">📄 كشف العميل اليومي</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>العميل</label>
+              <select id="rpt-client" onchange="loadRptSites()">
+                <option value="">اختر العميل</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>تاريخ الإدخال</label>
+              <input type="date" id="rpt-entry-date">
+            </div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:14px;width:100%" onclick="generateClientDailyReport()">⬇ توليد الكشف</button>
+        </div>
+        <div class="card" style="margin-top:16px" id="report-output-daily">
+          <div class="card-header">
+            <span class="card-title" id="report-title-daily">نتائج التقرير</span>
+            <button class="btn btn-secondary btn-sm" onclick="printReport()">🖨 طباعة</button>
+          </div>
+          <div id="report-body-daily" style="padding:20px"></div>
+        </div>
+      </div>
+
+      <!-- ═══ Site Tab ═══ -->
+      <div id="rtab-content-site" style="display:none">
+        <div class="card" style="padding:20px">
+          <div class="card-title" style="margin-bottom:16px">📊 كشف الموقع (فترة)</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>العميل</label>
+              <select id="rpt-client2" onchange="loadRptSites2()">
+                <option value="">اختر العميل</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>الموقع</label>
+              <select id="rpt-site2"><option value="">اختر الموقع</option></select>
+            </div>
+            <div class="field">
+              <label>من تاريخ</label>
+              <input type="date" id="rpt-from">
+            </div>
+            <div class="field">
+              <label>إلى تاريخ</label>
+              <input type="date" id="rpt-to">
+            </div>
+          </div>
+          <button class="btn btn-teal" style="margin-top:14px;width:100%" onclick="generateSiteReport()">⬇ توليد التقرير</button>
+        </div>
+        <div class="card" style="margin-top:16px" id="report-output-site">
+          <div class="card-header">
+            <span class="card-title" id="report-title-site">نتائج التقرير</span>
+            <button class="btn btn-secondary btn-sm" onclick="printReport()">🖨 طباعة</button>
+          </div>
+          <div id="report-body-site" style="padding:20px"></div>
+        </div>
+      </div>
+
+      <!-- legacy output slot kept for compat -->
+      <div id="report-output" style="display:none">
+        <div class="card-header"><span class="card-title" id="report-title"></span></div>
+        <div id="report-body" style="padding:20px"></div>
+      </div>
+
+    </div>
+
+
+    <!-- ── Client Account ── -->
+    <div class="page" id="page-client-account">
+      <div class="filter-bar">
+        <select class="search-input" style="flex:0;min-width:220px" id="ca-client-sel" onchange="loadClientAccount()">
+          <option value="">-- اختر العميل --</option>
+        </select>
+        <select class="search-input" style="flex:0;min-width:180px" id="ca-site-sel" onchange="caRefresh()">
+          <option value="">كل المواقع</option>
+        </select>
+        <input type="date" class="search-input" style="flex:0" id="ca-from" onchange="caRefresh()">
+        <input type="date" class="search-input" style="flex:0" id="ca-to" onchange="caRefresh()">
+        <button class="btn btn-secondary" onclick="printClientAccount()">🖨 طباعة الحساب</button>
+        <button class="btn btn-teal btn-sm" onclick="openClientCashModal()">＋ استلام نقدية</button>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
+        <div class="stat-card"><div class="stat-label">إجمالي الكميات (م³)</div><div class="stat-value" id="ca-total-cubic">—</div></div>
+        <div class="stat-card teal"><div class="stat-label">إجمالي الفواتير</div><div class="stat-value" id="ca-total-invoiced">—</div></div>
+        <div class="stat-card gold"><div class="stat-label">إجمالي المدفوع</div><div class="stat-value" id="ca-total-paid">—</div></div>
+        <div class="stat-card"><div class="stat-label">الرصيد المستحق</div><div class="stat-value" id="ca-balance" style="color:var(--danger)">—</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <button class="btn btn-primary btn-sm" id="ca-tab-receipts" onclick="caTab('receipts',this)">🧾 الايصالات</button>
+        <button class="btn btn-secondary btn-sm" id="ca-tab-invoices" onclick="caTab('invoices',this)">📋 الفواتير</button>
+        <button class="btn btn-secondary btn-sm" id="ca-tab-payments" onclick="caTab('payments',this)">💰 المدفوعات</button>
+        <button class="btn btn-secondary btn-sm" id="ca-tab-ledger" onclick="caTab('ledger',this)">📒 كشف الحساب</button>
+      </div>
+      <div id="ca-opening-info"></div>
+      <div id="ca-content">
+        <div class="card"><div class="card-header"><span class="card-title">اختر عميلاً لعرض حسابه</span></div></div>
+      </div>
+    </div>
+
+    <!-- ── Supplier Account ── -->
+    <div class="page" id="page-supplier-account">
+      <div class="filter-bar">
+        <select class="search-input" style="flex:0;min-width:220px" id="sa-supplier-sel" onchange="loadSupplierAccount()">
+          <option value="">-- اختر المورد --</option>
+        </select>
+        <input type="date" class="search-input" style="flex:0" id="sa-from" onchange="loadSupplierAccount()">
+        <input type="date" class="search-input" style="flex:0" id="sa-to" onchange="loadSupplierAccount()">
+        <button class="btn btn-secondary" onclick="printSupplierAccount()">🖨 طباعة الحساب</button>
+        <button class="btn btn-teal btn-sm" onclick="openSupplierPaymentModal()">＋ دفعة / عهدة</button>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
+        <div class="stat-card"><div class="stat-label">إجمالي الرحلات</div><div class="stat-value" id="sa-trips">—</div></div>
+        <div class="stat-card teal"><div class="stat-label">إجمالي الكميات (م³)</div><div class="stat-value" id="sa-cubic">—</div></div>
+        <div class="stat-card gold"><div class="stat-label">مستحقات النولون</div><div class="stat-value" id="sa-transport-total">—</div></div>
+        <div class="stat-card stone"><div class="stat-label">إجمالي المدفوع</div><div class="stat-value" id="sa-paid-total">—</div></div>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:20px">
+        <div class="stat-card"><div class="stat-label">عدد السيارات</div><div class="stat-value" id="sa-trucks-count">—</div></div>
+        <div class="stat-card" style="border-right:4px solid var(--danger)"><div class="stat-label">الرصيد المتبقي (المستحق)</div><div class="stat-value" id="sa-balance" style="color:var(--danger)">—</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" id="sa-tab-trips" onclick="saTab('trips',this)">🚛 الرحلات</button>
+        <button class="btn btn-secondary btn-sm" id="sa-tab-trucks" onclick="saTab('trucks',this)">🚜 السيارات</button>
+        <button class="btn btn-secondary btn-sm" id="sa-tab-payments" onclick="saTab('payments',this)">💰 الدفعات والعهد</button>
+        <button class="btn btn-secondary btn-sm" id="sa-tab-ledger" onclick="saTab('ledger',this)">📒 كشف الحساب</button>
+        <button class="btn btn-secondary btn-sm" id="sa-tab-summary" onclick="saTab('summary',this)">📊 ملخص دوري</button>
+      </div>
+      <div id="sa-opening-info"></div>
+      <div id="sa-content">
+        <div class="card"><div class="card-header"><span class="card-title">اختر مورداً لعرض حسابه</span></div></div>
+      </div>
+    </div>
+
+    <!-- ── Settings ── -->
+    <div class="page" id="page-settings">
+      <div style="max-width:900px;margin:0 auto">
+
+        <!-- Tabs -->
+        <div style="display:flex;gap:8px;margin-bottom:24px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" id="stab-company" onclick="settingsTab('company',this)">🏢 بيانات الشركة</button>
+          <button class="btn btn-secondary btn-sm" id="stab-users" onclick="settingsTab('users',this)">👥 المستخدمون والصلاحيات</button>
+          <button class="btn btn-secondary btn-sm" id="stab-security" onclick="settingsTab('security',this)">🔐 الأمان وتسجيل الدخول</button>
+          <button class="btn btn-secondary btn-sm" id="stab-backup" onclick="settingsTab('backup',this)">💾 النسخ الاحتياطي</button>
+        </div>
+
+        <!-- Company Tab -->
+        <div id="stab-content-company">
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><span class="card-title">🏢 بيانات الشركة</span></div>
+            <div class="modal-body" style="padding:24px">
+              <div style="display:grid;grid-template-columns:180px 1fr;gap:24px;align-items:start">
+                <!-- Logo -->
+                <div style="text-align:center">
+                  <div id="company-logo-preview" style="width:140px;height:140px;border-radius:12px;background:var(--sand-d);border:2px dashed var(--sand-dd);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;overflow:hidden;cursor:pointer" onclick="document.getElementById('logo-upload').click()">
+                    <span id="company-logo-placeholder" style="font-size:48px">🏗️</span>
+                    <img id="company-logo-img" style="display:none;width:100%;height:100%;object-fit:contain">
+                  </div>
+                  <input type="file" id="logo-upload" accept="image/*" style="display:none" onchange="previewLogo(event)">
+                  <button class="btn btn-secondary btn-sm" onclick="document.getElementById('logo-upload').click()">📷 تغيير اللوجو</button>
+                  <button class="btn btn-ghost btn-sm" onclick="removeLogo()" style="margin-top:6px;display:block;width:100%">🗑 حذف اللوجو</button>
+                </div>
+                <!-- Fields -->
+                <div class="form-grid">
+                  <div class="field form-full">
+                    <label>اسم الشركة *</label>
+                    <input type="text" id="co-name" placeholder="مثال: شركة النيل لمواد البناء">
+                  </div>
+                  <div class="field">
+                    <label>الرقم الضريبي</label>
+                    <input type="text" id="co-tax" placeholder="رقم التسجيل الضريبي">
+                  </div>
+                  <div class="field">
+                    <label>السجل التجاري</label>
+                    <input type="text" id="co-reg" placeholder="رقم السجل التجاري">
+                  </div>
+                  <div class="field">
+                    <label>التليفون</label>
+                    <input type="tel" id="co-phone" placeholder="01xxxxxxxxx">
+                  </div>
+                  <div class="field">
+                    <label>البريد الإلكتروني</label>
+                    <input type="email" id="co-email" placeholder="info@company.com">
+                  </div>
+                  <div class="field form-full">
+                    <label>العنوان</label>
+                    <input type="text" id="co-address" placeholder="العنوان الكامل للشركة">
+                  </div>
+                  <div class="field">
+                    <label>الموقع الإلكتروني</label>
+                    <input type="text" id="co-website" placeholder="www.company.com">
+                  </div>
+                  <div class="field">
+                    <label>اسم البنك</label>
+                    <input type="text" id="co-bank-name" placeholder="اسم البنك">
+                  </div>
+                  <div class="field">
+                    <label>رقم الحساب البنكي</label>
+                    <input type="text" id="co-bank-account" placeholder="رقم الحساب">
+                  </div>
+                  <div class="field">
+                    <label>اسم صاحب الحساب</label>
+                    <input type="text" id="co-bank-holder" placeholder="الاسم كما في البنك">
+                  </div>
+                  <div class="field form-full">
+                    <label>ملاحظات / تذييل الفاتورة</label>
+                    <textarea id="co-footer" rows="2" placeholder="نص يظهر في أسفل الفواتير..."></textarea>
+                  </div>
+                  <div class="field" style="background:var(--sand);border-radius:8px;padding:12px;border:1px solid var(--sand-dd)">
+                    <label>🎨 لون الطباعة والفواتير</label>
+                    <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+                      <input type="color" id="co-print-color" value="#8B4513"
+                        style="width:48px;height:36px;border:none;border-radius:6px;cursor:pointer;padding:2px">
+                      <div style="font-size:12px;color:var(--muted)">يؤثر على لون header الجداول وعناوين الفواتير عند الطباعة</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--sand-d);display:flex;gap:10px">
+                <button class="btn btn-primary" onclick="saveCompanySettings()">💾 حفظ بيانات الشركة</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="stab-content-users" style="display:none">
+          <div class="filter-bar">
+            <button class="btn btn-primary" onclick="openAddUserModal()">＋ إضافة مستخدم جديد</button>
+          </div>
+          <div class="card">
+            <div class="card-header"><span class="card-title">👥 المستخدمون والصلاحيات</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th><th>الاسم</th><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th>آخر دخول</th><th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Security Tab -->
+        <div id="stab-content-security" style="display:none">
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><span class="card-title">🔐 إعدادات تسجيل الدخول</span></div>
+            <div class="modal-body" style="padding:24px">
+              <div class="alert alert-info" style="margin-bottom:16px">⚠️ تسجيل الدخول يحمي النظام من الوصول غير المصرح به. يتم تفعيله عند الفتح التالي للبرنامج.</div>
+              <div class="form-grid">
+                <div class="field">
+                  <label>تفعيل شاشة تسجيل الدخول</label>
+                  <select id="sec-login-enabled">
+                    <option value="0">معطل (وصول مباشر)</option>
+                    <option value="1">مفعل (يطلب اسم مستخدم وكلمة مرور)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>مهلة الجلسة (دقيقة)</label>
+                  <select id="sec-session-timeout">
+                    <option value="0">لا تنتهي</option>
+                    <option value="30">30 دقيقة</option>
+                    <option value="60">ساعة</option>
+                    <option value="120">ساعتان</option>
+                    <option value="480">8 ساعات</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--sand-d)">
+                <button class="btn btn-primary" onclick="saveSecuritySettings()">💾 حفظ إعدادات الأمان</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><span class="card-title">🔑 تغيير كلمة المرور الخاصة بي</span></div>
+            <div class="modal-body" style="padding:24px">
+              <div class="form-grid">
+                <div class="field">
+                  <label>كلمة المرور الحالية</label>
+                  <input type="password" id="sec-current-pass" placeholder="أدخل كلمة المرور الحالية">
+                </div>
+                <div class="field" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                  <div class="field">
+                    <label>كلمة المرور الجديدة</label>
+                    <input type="password" id="sec-new-pass" placeholder="كلمة مرور قوية">
+                  </div>
+                  <div class="field">
+                    <label>تأكيد كلمة المرور</label>
+                    <input type="password" id="sec-confirm-pass" placeholder="أعد كتابة كلمة المرور">
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:16px">
+                <button class="btn btn-teal" onclick="changeMyPassword()">🔑 تغيير كلمة المرور</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Backup Tab -->
+        <div id="stab-content-backup" style="display:none">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+            <div class="card" style="padding:24px">
+              <div class="card-title" style="margin-bottom:12px">📤 تصدير قاعدة البيانات</div>
+              <p style="font-size:13px;color:var(--muted);margin-bottom:16px">احفظ نسخة كاملة من البيانات على جهازك. يُنصح بعمل نسخة احتياطية بشكل دوري.</p>
+              <button class="btn btn-primary" onclick="exportDB()" style="width:100%;margin-bottom:8px">⬇ تنزيل نسخة احتياطية (.json)</button>
+              <button class="btn btn-secondary" onclick="exportDBSQL()" style="width:100%">⬇ تصدير SQL</button>
+            </div>
+            <div class="card" style="padding:24px">
+              <div class="card-title" style="margin-bottom:12px">📥 استيراد قاعدة البيانات</div>
+              <p style="font-size:13px;color:var(--muted);margin-bottom:16px">استعادة بيانات من نسخة احتياطية سابقة. <strong style="color:var(--danger)">تنبيه: سيتم حذف البيانات الحالية.</strong></p>
+              <input type="file" id="import-file" accept=".json" style="display:none" onchange="importDB(event)">
+              <button class="btn btn-danger" onclick="document.getElementById('import-file').click()" style="width:100%">📂 استيراد ملف نسخة احتياطية</button>
+            </div>
+          </div>
+          <div class="card" style="margin-top:16px;padding:24px">
+            <div class="card-title" style="margin-bottom:12px;color:var(--danger)">⚠️ منطقة الخطر</div>
+            <p style="font-size:13px;color:var(--muted);margin-bottom:16px">حذف جميع البيانات بشكل نهائي لا يمكن التراجع عنه.</p>
+            <button class="btn btn-danger" onclick="resetAllData()">🗑 مسح جميع البيانات</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<!-- ════ MODALS ════ -->
+
+<!-- Bulk Import Modal -->
+<div class="modal-overlay" id="bulk-import-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span class="modal-title">📤 رفع ايصالات من Excel</span>
+      <button class="modal-close" onclick="closeModal('bulk-import-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="bulk-import-body">
+      <!-- filled dynamically -->
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="bulk-confirm-btn" onclick="bulkConfirmImport()" style="display:none">✅ تأكيد الاستيراد</button>
+      <button class="btn btn-secondary" onclick="closeModal('bulk-import-modal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Modal -->
+<div class="modal-overlay" id="receipt-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span class="modal-title" id="receipt-modal-title">إضافة ايصال تحميل جديد</span>
+      <button class="modal-close" onclick="closeModal('receipt-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="receipt-form" onsubmit="saveReceipt(event)">
+        <input type="hidden" id="receipt-id">
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field">
+            <label>رقم الايصال *</label>
+            <input type="text" id="r-number" required placeholder="مثال: R-2024-001">
+          </div>
+          <div class="field">
+            <label>تاريخ التحميل *</label>
+            <input type="date" id="r-loading-date" required>
+          </div>
+          <div class="field">
+            <label>تاريخ الإدخال *</label>
+            <input type="date" id="r-entry-date" required>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:16px">
+          <div class="field">
+            <label>العميل *</label>
+            <select id="r-client" required onchange="loadSitesForClient('r-client','r-site')">
+              <option value="">اختر العميل</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الموقع * <button type="button" class="btn btn-ghost btn-sm" onclick="quickAddSite()" title="إضافة موقع جديد" style="padding:2px 6px;font-size:11px;color:var(--teal)">＋ جديد</button></label>
+            <select id="r-site" required onchange="loadPriceForSite()">
+              <option value="">اختر الموقع أولاً</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field">
+            <label>نوع التوريد *</label>
+            <select id="r-supply-type" required onchange="toggleSupplyFields()">
+              <option value="">-- اختر نوع التوريد --</option>
+              <option value="transport_only">نولون فقط</option>
+              <option value="full_supply">شامل</option>
+              <option value="material_only">حجر فقط</option>
+              <option value="stone_transport">حجر + مشال</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الخامة * <button type="button" class="btn btn-ghost btn-sm" onclick="quickAddMaterial()" title="إضافة خامة جديدة" style="padding:2px 6px;font-size:11px;color:var(--teal)">＋ جديد</button></label>
+            <select id="r-material" required onchange="loadPriceForSite()">
+              <option value="">اختر الخامة</option>
+            </select>
+          </div>
+          <div class="field" id="r-quarry-field">
+            <label>الكسارة / المحجر <button type="button" class="btn btn-ghost btn-sm" onclick="quickAddQuarry()" title="إضافة كسارة جديدة" style="padding:2px 6px;font-size:11px;color:var(--teal)">＋ جديد</button></label>
+            <select id="r-quarry">
+              <option value="">اختر الكسارة</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field">
+            <label>رقم الجرار * <button type="button" class="btn btn-ghost btn-sm" onclick="quickAddTruck()" title="إضافة سيارة جديدة" style="padding:2px 6px;font-size:11px;color:var(--teal)">＋ سيارة جديدة</button></label>
+            <input type="text" id="r-tractor-input" required placeholder="اكتب رقم الجرار..." list="r-tractor-list" oninput="onTractorInput(this.value)">
+            <datalist id="r-tractor-list"></datalist>
+            <input type="hidden" id="r-truck">
+          </div>
+          <div class="field">
+            <label>رقم المقطورة <span style="font-size:11px;color:var(--muted)">(يمكن التعديل)</span></label>
+            <input type="text" id="r-trailer-display" placeholder="يظهر تلقائياً أو اكتب يدوياً...">
+          </div>
+          <div class="field">
+            <label>المورد <button type="button" class="btn btn-ghost btn-sm" onclick="quickAddSupplier()" title="إضافة مورد جديد" style="padding:2px 6px;font-size:11px;color:var(--teal)">＋ مورد جديد</button></label>
+            <select id="r-supplier-sel" onchange="onSupplierChange(this.value)">
+              <option value="">يظهر تلقائياً...</option>
+            </select>
+            <input type="hidden" id="r-supplier-id">
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:16px">
+          <div class="field">
+            <label>الكمية قبل الخصم (م³) — تكعيب الجرار تلقائياً</label>
+            <input type="number" id="r-gross" required step="0.01" min="0" oninput="calcReceiptTotal()" placeholder="يُملأ تلقائياً من تكعيب الجرار">
+          </div>
+          <div class="field">
+            <label>رقم البون المائي</label>
+            <input type="text" id="r-water-bond" placeholder="اختياري">
+          </div>
+        </div>
+
+        <!-- علامة تحت التكعيب -->
+        <div style="margin:-8px 0 16px;padding:10px 14px;background:#fff7ed;border:1.5px solid #fed7aa;border-radius:8px;display:flex;align-items:center;gap:10px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:#c2410c;margin:0">
+            <input type="checkbox" id="r-pending-cubic" onchange="togglePendingCubic()" style="width:18px;height:18px;accent-color:#f97316;cursor:pointer">
+            ⏳ تحت التكعيب — الكمية مؤقتة لحين التكعيب الفعلي
+          </label>
+          <span id="r-pending-cubic-hint" style="font-size:11px;color:#9a3412;display:none">سيتم تمييز هذا الإيصال كـ "تحت التكعيب" حتى يتم تعديل الكمية لاحقاً</span>
+        </div>
+        <input type="hidden" id="r-aging-location" value="">
+
+        <hr class="divider">
+        <div style="font-size:13px;font-weight:600;color:var(--stone-d);margin-bottom:12px">الكميات والأسعار</div>
+
+        <div class="form-grid form-grid-3" style="margin-bottom:12px">
+          <div class="field">
+            <label>الخصم (م³)</label>
+            <input type="number" id="r-deduction" step="0.01" min="0" value="0" oninput="calcReceiptTotal()">
+          </div>
+          <div class="field">
+            <label>سعر متر الخصم</label>
+            <input type="number" id="r-deduction-price" step="0.01" min="0" value="0" oninput="calcReceiptTotal()" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label>سبب الخصم</label>
+            <input type="text" id="r-deduction-reason" placeholder="مثال: نسبة رطوبة">
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field" style="justify-content:flex-end">
+            <label style="visibility:hidden">x</label>
+            <div style="background:#fde8e8;border:1.5px solid #f5c6c6;padding:10px;border-radius:8px;text-align:center">
+              <div style="font-size:11px;color:var(--danger)">إجمالي مبلغ الخصم</div>
+              <div style="font-size:18px;font-weight:700;color:var(--danger)" id="r-deduction-total">0.00</div>
+              <div style="font-size:10px;color:var(--muted)">جنيه</div>
+            </div>
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <label style="visibility:hidden">x</label>
+            <div style="background:var(--sand);padding:10px;border-radius:8px;text-align:center">
+              <div style="font-size:11px;color:var(--muted)">صافي الكمية (م³)</div>
+              <div style="font-size:18px;font-weight:700;color:var(--teal)" id="r-net-preview">0.00</div>
+            </div>
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <label style="visibility:hidden">x</label>
+            <div style="background:var(--sand);padding:10px;border-radius:8px;text-align:center">
+              <div style="font-size:11px;color:var(--muted)">إجمالي النقلة قبل خصم المبلغ</div>
+              <div style="font-size:15px;font-weight:600;color:var(--stone-d)" id="r-gross-total-preview">0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field">
+            <label>سعر النقل (للمتر) *</label>
+            <input type="number" id="r-transport-price" step="0.01" min="0" value="0" oninput="calcReceiptTotal()">
+          </div>
+          <div class="field" id="r-material-price-field">
+            <label>سعر الخامة (للمتر)</label>
+            <input type="number" id="r-material-price" step="0.01" min="0" value="0" oninput="calcReceiptTotal()">
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <label style="visibility:hidden">x</label>
+            <div style="background:linear-gradient(135deg,var(--rust),var(--rust-d));padding:10px;border-radius:8px;text-align:center">
+              <div style="font-size:11px;color:rgba(255,255,255,.8)">صافي إجمالي النقلة</div>
+              <div style="font-size:20px;font-weight:800;color:#fff" id="r-total-preview">0.00</div>
+              <div style="font-size:10px;color:rgba(255,255,255,.7)">بعد خصم المبلغ</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ملاحظات</label>
+          <textarea id="r-notes" rows="2" placeholder="أي ملاحظات إضافية..."></textarea>
+        </div>
+
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ الايصال</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('receipt-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Client Modal -->
+<div class="modal-overlay" id="client-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات العميل</span>
+      <button class="modal-close" onclick="closeModal('client-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="client-form" onsubmit="saveClient(event)">
+        <input type="hidden" id="client-id">
+        <div class="form-grid">
+          <div class="field form-full">
+            <label>الاسم *</label>
+            <input type="text" id="client-name" required placeholder="اسم العميل">
+          </div>
+          <div class="field">
+            <label>التليفون</label>
+            <input type="tel" id="client-phone" placeholder="01xxxxxxxxx">
+          </div>
+          <div class="field">
+            <label>تليفون آخر</label>
+            <input type="tel" id="client-phone2">
+          </div>
+          <div class="field">
+            <label>البريد الإلكتروني</label>
+            <input type="email" id="client-email">
+          </div>
+          <div class="field">
+            <label>الرقم الضريبي</label>
+            <input type="text" id="client-tax">
+          </div>
+          <div class="field form-full">
+            <label>العنوان</label>
+            <input type="text" id="client-address">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="client-notes"></textarea>
+          </div>
+          <div class="field form-full" style="background:var(--sand);border-radius:8px;padding:12px;border:1px solid var(--sand-dd)">
+            <div style="font-weight:600;font-size:13px;color:var(--stone-d);margin-bottom:10px">📊 رصيد افتتاحي (للعملاء القدامى)</div>
+            <div class="form-grid" style="margin:0">
+              <div class="field">
+                <label>رصيد بداية الفترة (جنيه)</label>
+                <input type="number" step="0.01" id="client-opening-balance" placeholder="0.00">
+                <small style="color:var(--muted);font-size:11px">موجب = عليه | سالب = له</small>
+              </div>
+              <div class="field">
+                <label>تاريخ بداية الفترة</label>
+                <input type="date" id="client-opening-date">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('client-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Site Modal -->
+<div class="modal-overlay" id="site-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات الموقع</span>
+      <button class="modal-close" onclick="closeModal('site-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="site-form" onsubmit="saveSite(event)">
+        <input type="hidden" id="site-id">
+        <div class="form-grid">
+          <div class="field">
+            <label>العميل *</label>
+            <select id="site-client" required></select>
+          </div>
+          <div class="field">
+            <label>اسم الموقع *</label>
+            <input type="text" id="site-name" required>
+          </div>
+          <div class="field">
+            <label>الموقع / العنوان</label>
+            <input type="text" id="site-location">
+          </div>
+          <div class="field">
+            <label>المسؤول</label>
+            <input type="text" id="site-contact-name">
+          </div>
+          <div class="field">
+            <label>تليفون المسؤول</label>
+            <input type="tel" id="site-contact-phone">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="site-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('site-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Supplier Modal -->
+<div class="modal-overlay" id="supplier-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات المورد</span>
+      <button class="modal-close" onclick="closeModal('supplier-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="supplier-form" onsubmit="saveSupplier(event)">
+        <input type="hidden" id="supplier-id">
+        <div class="form-grid">
+          <div class="field form-full">
+            <label>الاسم *</label>
+            <input type="text" id="supplier-name" required>
+          </div>
+          <div class="field">
+            <label>التليفون</label>
+            <input type="tel" id="supplier-phone">
+          </div>
+          <div class="field">
+            <label>رقم الهوية</label>
+            <input type="text" id="supplier-id-number">
+          </div>
+          <div class="field">
+            <label>اسم البنك</label>
+            <input type="text" id="supplier-bank-name">
+          </div>
+          <div class="field">
+            <label>رقم الحساب</label>
+            <input type="text" id="supplier-bank-account">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="supplier-notes"></textarea>
+          </div>
+          <div class="field form-full" style="background:var(--sand);border-radius:8px;padding:12px;border:1px solid var(--sand-dd)">
+            <div style="font-weight:600;font-size:13px;color:var(--stone-d);margin-bottom:10px">📊 رصيد افتتاحي (للموردين القدامى)</div>
+            <div class="form-grid" style="margin:0">
+              <div class="field">
+                <label>رصيد بداية الفترة (جنيه)</label>
+                <input type="number" step="0.01" id="supplier-opening-balance" placeholder="0.00">
+                <small style="color:var(--muted);font-size:11px">موجب = مستحق له | سالب = عليه</small>
+              </div>
+              <div class="field">
+                <label>تاريخ بداية الفترة</label>
+                <input type="date" id="supplier-opening-date">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('supplier-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Truck Modal -->
+<div class="modal-overlay" id="truck-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات السيارة</span>
+      <button class="modal-close" onclick="closeModal('truck-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="truck-form" onsubmit="saveTruck(event)">
+        <input type="hidden" id="truck-id">
+        <div class="form-grid">
+          <div class="field form-full">
+            <label>المورد (صاحب السيارة) *</label>
+            <select id="truck-supplier" required></select>
+          </div>
+          <div class="field">
+            <label>رقم لوحة الجرار *</label>
+            <input type="text" id="truck-tractor" required placeholder="مثال: أ ب ج 1234">
+          </div>
+          <div class="field">
+            <label>رقم لوحة المقطورة</label>
+            <input type="text" id="truck-trailer" placeholder="مثال: م ق ط 5678">
+          </div>
+          <div class="field">
+            <label>التكعيب (م³) *</label>
+            <input type="number" id="truck-cubic" required step="0.01" min="1" placeholder="مثال: 25.5">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="truck-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('truck-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Material Modal -->
+<div class="modal-overlay" id="material-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات الخامة</span>
+      <button class="modal-close" onclick="closeModal('material-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="material-form" onsubmit="saveMaterial(event)">
+        <input type="hidden" id="material-id">
+        <div class="form-grid">
+          <div class="field">
+            <label>اسم الخامة *</label>
+            <input type="text" id="material-name" required placeholder="مثال: سن ناعم">
+          </div>
+          <div class="field">
+            <label>الصنف</label>
+            <select id="material-category">
+              <option value="سن">سن</option>
+              <option value="رمل">رمل</option>
+              <option value="زلط">زلط</option>
+              <option value="تربة">تربة</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الوحدة</label>
+            <input type="text" id="material-unit" value="م³">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="material-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('material-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Quarry Modal -->
+<div class="modal-overlay" id="quarry-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">بيانات الكسارة / المحجر</span>
+      <button class="modal-close" onclick="closeModal('quarry-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="quarry-form" onsubmit="saveQuarry(event)">
+        <input type="hidden" id="quarry-id">
+        <div class="form-grid">
+          <div class="field">
+            <label>الاسم *</label>
+            <input type="text" id="quarry-name" required>
+          </div>
+          <div class="field">
+            <label>النوع</label>
+            <select id="quarry-type">
+              <option value="quarry">محجر</option>
+              <option value="crusher">كسارة</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الموقع</label>
+            <input type="text" id="quarry-location">
+          </div>
+          <div class="field">
+            <label>جهة الاتصال</label>
+            <input type="text" id="quarry-contact-name">
+          </div>
+          <div class="field">
+            <label>التليفون</label>
+            <input type="tel" id="quarry-contact-phone">
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="quarry-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('quarry-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="modal-overlay" id="expense-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">مصروف جديد</span>
+      <button class="modal-close" onclick="closeModal('expense-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="expense-form" onsubmit="saveExpense(event)">
+        <input type="hidden" id="expense-id">
+        <div class="form-grid">
+          <div class="field">
+            <label>الفئة *</label>
+            <select id="expense-category" required>
+              <option value="صيانة">صيانة</option>
+              <option value="وقود">وقود</option>
+              <option value="رواتب">رواتب</option>
+              <option value="إيجار">إيجار</option>
+              <option value="إدارية">مصاريف إدارية</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>التاريخ *</label>
+            <input type="date" id="expense-date" required>
+          </div>
+          <div class="field form-full">
+            <label>الوصف *</label>
+            <input type="text" id="expense-desc" required placeholder="وصف المصروف">
+          </div>
+          <div class="field">
+            <label>المبلغ *</label>
+            <input type="number" id="expense-amount" required step="0.01" min="0">
+          </div>
+          <div class="field">
+            <label>المورد (اختياري)</label>
+            <select id="expense-supplier"></select>
+          </div>
+          <div class="field form-full">
+            <label>ملاحظات</label>
+            <textarea id="expense-notes"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('expense-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Invoice Modal -->
+<div class="modal-overlay" id="invoice-modal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span class="modal-title" id="invoice-modal-title">إنشاء مستخلص / فاتورة</span>
+      <button class="modal-close" onclick="closeModal('invoice-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="invoice-form" onsubmit="saveInvoice(event)">
+        <input type="hidden" id="invoice-id">
+        <div class="form-grid form-grid-3" style="margin-bottom:16px">
+          <div class="field">
+            <label>رقم الفاتورة *</label>
+            <input type="text" id="inv-number" required placeholder="مثال: INV-2024-001">
+          </div>
+          <div class="field">
+            <label>تاريخ الإصدار *</label>
+            <input type="date" id="inv-date" required>
+          </div>
+          <div class="field">
+            <label>نوع الوثيقة</label>
+            <select id="inv-type">
+              <option value="statement">مستخلص</option>
+              <option value="tax_invoice">فاتورة ضريبية</option>
+              <option value="receipt">إيصال استلام</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-bottom:16px">
+          <div class="field">
+            <label>العميل *</label>
+            <select id="inv-client" required onchange="loadUnbilledReceipts()">
+              <option value="">اختر العميل</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>الموقع *</label>
+            <select id="inv-site" required onchange="loadUnbilledReceipts()">
+              <option value="">اختر الموقع</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>من تاريخ</label>
+            <input type="date" id="inv-from" onchange="loadUnbilledReceipts()">
+          </div>
+          <div class="field">
+            <label>إلى تاريخ</label>
+            <input type="date" id="inv-to" onchange="loadUnbilledReceipts()">
+          </div>
+        </div>
+
+        <!-- حقل "جاري رقم" — يظهر في الفورم والحفظ فقط، لا يظهر في الطباعة -->
+        <div class="form-grid" style="margin-bottom:16px;grid-template-columns:1fr 1fr">
+          <div class="field">
+            <label>جاري رقم <span style="font-size:11px;color:var(--muted)">(رقم المستخلص للموقع)</span></label>
+            <input type="text" id="inv-current-number" placeholder="مثال: 5 أو جاري رقم 5">
+          </div>
+        </div>
+
+        <div style="font-size:13px;font-weight:600;color:var(--stone-d);margin-bottom:10px">الايصالات غير المُفوترة</div>
+        <div id="unbilled-list" style="max-height:280px;overflow-y:auto;border:1px solid var(--sand-dd);border-radius:8px;margin-bottom:16px">
+          <table style="width:100%;font-size:12.5px">
+            <thead><tr style="background:var(--sand)">
+              <th style="padding:8px 10px"><input type="checkbox" id="select-all-receipts" onclick="toggleAllReceipts(this)"></th>
+              <th style="padding:8px 10px;text-align:right">الايصال</th>
+              <th style="padding:8px 10px;text-align:right">التاريخ</th>
+              <th style="padding:8px 10px;text-align:right">الخامة</th>
+              <th style="padding:8px 10px;text-align:right">الصافي م³</th>
+              <th style="padding:8px 10px;text-align:right">الإجمالي</th>
+            </tr></thead>
+            <tbody id="unbilled-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted)">اختر العميل والموقع أولاً</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ── كميات إضافية ── -->
+        <div style="border:1.5px dashed var(--sand-dd);border-radius:8px;padding:14px;margin-bottom:14px;background:#f8faff">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <span style="font-size:13px;font-weight:600;color:var(--stone-d)">كميات إضافية (اختياري)</span>
+            <button type="button" onclick="addExtraRow()" style="background:var(--rust);color:#fff;border:none;border-radius:6px;width:26px;height:26px;font-size:17px;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center">+</button>
+          </div>
+          <div id="inv-extra-rows">
+            <!-- سطور تُضاف ديناميكياً -->
+          </div>
+          <div id="inv-extra-empty" style="font-size:12px;color:var(--muted);text-align:center;padding:6px 0">اضغط + لإضافة كمية إضافية</div>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:8px;grid-template-columns:1fr 1fr">
+          <div class="form-grid" style="gap:10px;grid-template-columns:1fr 1fr">
+            <div class="field">
+              <label>خصم</label>
+              <input type="number" id="inv-discount" value="0" step="0.01" min="0" oninput="calcInvoiceTotal()">
+            </div>
+            <div class="field">
+              <label>نسبة الضريبة %</label>
+              <input type="number" id="inv-tax" value="0" step="0.01" min="0" max="100" oninput="calcInvoiceTotal()">
+            </div>
+          </div>
+          <div style="background:var(--sand);padding:12px;border-radius:8px;font-size:13px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid var(--sand-dd)">
+              <span style="color:var(--stone-d)">الكمية الموردة (إيصالات):</span>
+              <span id="inv-receipts-cubic-label" style="font-weight:600">0.00 م³</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+              <span style="color:var(--muted);font-size:12px">إجمالي سعر الإيصالات:</span>
+              <span id="inv-receipts-amount-label">0.00</span>
+            </div>
+            <div id="inv-extra-summary-rows"></div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;border-top:1px solid var(--sand-dd);padding-top:6px">
+              <span>المجموع الفرعي:</span><span id="inv-subtotal">0.00</span>
+            </div>
+            <div id="inv-discount-summary-row" style="display:none;justify-content:space-between;margin-bottom:4px;color:var(--danger)">
+              <span>الخصم:</span><span id="inv-discount-label">0.00</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>الضريبة:</span><span id="inv-tax-amt">0.00</span></div>
+            <div style="display:flex;justify-content:space-between;font-weight:700;color:var(--rust)"><span>الإجمالي:</span><span id="inv-total">0.00</span></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ملاحظات</label>
+          <textarea id="inv-notes" rows="2"></textarea>
+        </div>
+
+        <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+          <button type="submit" class="btn btn-primary">💾 حفظ الفاتورة</button>
+          <button type="button" class="btn btn-secondary" onclick="closeModal('invoice-modal')">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- User Modal -->
+<div class="modal-overlay" id="user-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="user-modal-title">إضافة مستخدم جديد</span>
+      <button class="modal-close" onclick="closeModal('user-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="user-id">
+      <div class="form-grid">
+        <div class="field form-full">
+          <label>الاسم الكامل *</label>
+          <input type="text" id="user-fullname" required placeholder="مثال: أحمد محمد">
+        </div>
+        <div class="field">
+          <label>اسم المستخدم (للدخول) *</label>
+          <input type="text" id="user-username" required placeholder="مثال: ahmed" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>الدور الوظيفي *</label>
+          <select id="user-role">
+            <option value="admin">مدير النظام (كل الصلاحيات)</option>
+            <option value="supervisor">مشرف (بدون الإعدادات)</option>
+            <option value="data_entry">مدخل بيانات (ايصالات فقط)</option>
+            <option value="accountant">محاسب (حسابات وتقارير)</option>
+            <option value="viewer">مشاهد (قراءة فقط)</option>
+          </select>
+        </div>
+        <div class="field" id="user-pass-field">
+          <label>كلمة المرور *</label>
+          <input type="password" id="user-password" autocomplete="new-password" placeholder="كلمة مرور قوية">
+        </div>
+        <div class="field form-full">
+          <label>الصلاحيات المخصصة (اختياري - تتجاوز الدور)</label>
+          <div style="background:var(--sand);border-radius:8px;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px" id="permissions-grid"></div>
+        </div>
+        <div class="field">
+          <label>الحالة</label>
+          <select id="user-status">
+            <option value="active">نشط</option>
+            <option value="inactive">معطل</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-primary" onclick="saveUser()">💾 حفظ</button>
+        <button class="btn btn-secondary" onclick="closeModal('user-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Login Screen -->
+<div id="login-screen" style="display:none;position:fixed;inset:0;background:var(--earth);z-index:9999;align-items:center;justify-content:center">
+  <div style="background:var(--white);border-radius:16px;padding:40px;width:380px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.3)">
+    <div style="text-align:center;margin-bottom:28px">
+      <div id="login-logo" style="font-size:48px;margin-bottom:12px">🏗️</div>
+      <img id="login-logo-img" style="display:none;width:80px;height:80px;object-fit:contain;margin:0 auto 12px;border-radius:10px">
+      <h2 id="login-company-name" style="font-size:18px;font-weight:700;color:var(--earth);margin-bottom:4px">نظام توريدات مواد البناء</h2>
+      <p style="font-size:12px;color:var(--muted)">يرجى تسجيل الدخول للمتابعة</p>
+    </div>
+    <div class="field" style="margin-bottom:14px">
+      <label>اسم المستخدم</label>
+      <input type="text" id="login-username" placeholder="أدخل اسم المستخدم" autocomplete="username" onkeydown="if(event.key==='Enter')document.getElementById('login-password').focus()">
+    </div>
+    <div class="field" style="margin-bottom:20px">
+      <label>كلمة المرور</label>
+      <input type="password" id="login-password" placeholder="أدخل كلمة المرور" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div id="login-error" style="display:none;background:#fde8e8;color:var(--danger);padding:10px;border-radius:8px;font-size:13px;margin-bottom:14px;text-align:center">اسم المستخدم أو كلمة المرور غير صحيحة</div>
+    <button class="btn btn-primary" style="width:100%;padding:12px" onclick="doLogin()">🔓 تسجيل الدخول</button>
+  </div>
+</div>
+
+<!-- Supplier Payment Modal -->
+<div class="modal-overlay" id="supplier-payment-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="sup-pay-modal-title">💰 تسجيل دفعة / عهدة للمورد</span>
+      <button class="modal-close" onclick="closeModal('supplier-payment-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="sup-pay-id">
+      <div class="form-grid">
+        <div class="field">
+          <label>نوع الصرف *</label>
+          <select id="sup-pay-type">
+            <option value="cash">دفع نقدية</option>
+            <option value="custody">عهدة</option>
+            <option value="bank_transfer">تحويل بنكي</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>التاريخ *</label>
+          <input type="date" id="sup-pay-date">
+        </div>
+        <div class="field">
+          <label>المبلغ *</label>
+          <input type="number" id="sup-pay-amount" step="0.01" min="0" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label>رقم المرجع / الإيصال</label>
+          <input type="text" id="sup-pay-ref" placeholder="اختياري">
+        </div>
+        <div class="field form-full">
+          <label>ملاحظات</label>
+          <textarea id="sup-pay-notes" rows="2" placeholder="وصف الدفعة..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-primary" onclick="saveSupplierPayment()">💾 حفظ</button>
+        <button class="btn btn-secondary" onclick="closeModal('supplier-payment-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Client Cash Receipt Modal ── -->
+<div class="modal-overlay" id="client-cash-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">💵 استلام نقدية من العميل</span>
+      <button class="modal-close" onclick="closeModal('client-cash-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="ca-cash-id">
+      <div class="form-grid">
+        <div class="field">
+          <label>نوع الاستلام *</label>
+          <select id="ca-cash-type">
+            <option value="cash">نقدية</option>
+            <option value="bank_transfer">تحويل بنكي</option>
+            <option value="check">شيك</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>التاريخ *</label>
+          <input type="date" id="ca-cash-date">
+        </div>
+        <div class="field">
+          <label>المبلغ المستلم *</label>
+          <input type="number" id="ca-cash-amount" step="0.01" min="0" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label>رقم المرجع / الإيصال</label>
+          <input type="text" id="ca-cash-ref" placeholder="اختياري">
+        </div>
+        <div class="field form-full">
+          <label>ملاحظات</label>
+          <textarea id="ca-cash-notes" rows="2" placeholder="وصف المبلغ المستلم..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-primary" onclick="saveClientCashReceipt()">💾 حفظ</button>
+        <button class="btn btn-secondary" onclick="closeModal('client-cash-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Merge Clients Modal ── -->
+<div class="modal-overlay" id="merge-clients-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">🔀 دمج عميلين مكررين</span>
+      <button class="modal-close" onclick="closeModal('merge-clients-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px">اختر العميل الأصلي (سيتم نقل كل السجلات إليه) والعميل المكرر (سيُحذف بعد الدمج).</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>العميل الأصلي ✅ (يُحتفظ به)</label>
+          <select id="merge-keep-client"></select>
+        </div>
+        <div class="field">
+          <label>العميل المكرر 🗑 (سيُحذف)</label>
+          <select id="merge-remove-client"></select>
+        </div>
+      </div>
+      <div id="merge-client-preview" style="margin-top:12px;padding:10px;background:var(--sand);border-radius:8px;font-size:12px;color:var(--earth);display:none"></div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-danger" onclick="confirmMergeClients()">🔀 تأكيد الدمج</button>
+        <button class="btn btn-secondary" onclick="closeModal('merge-clients-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Merge Suppliers Modal ── -->
+<div class="modal-overlay" id="merge-suppliers-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">🔀 دمج موردين مكررين</span>
+      <button class="modal-close" onclick="closeModal('merge-suppliers-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px">اختر المورد الأصلي (سيتم نقل كل السجلات إليه) والمورد المكرر (سيُحذف بعد الدمج).</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>المورد الأصلي ✅ (يُحتفظ به)</label>
+          <select id="merge-keep-supplier"></select>
+        </div>
+        <div class="field">
+          <label>المورد المكرر 🗑 (سيُحذف)</label>
+          <select id="merge-remove-supplier"></select>
+        </div>
+      </div>
+      <div id="merge-preview" style="margin-top:12px;padding:10px;background:var(--sand);border-radius:8px;font-size:12px;color:var(--earth);display:none"></div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-danger" onclick="confirmMergeSuppliers()">🔀 تأكيد الدمج</button>
+        <button class="btn btn-secondary" onclick="closeModal('merge-suppliers-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Bulk Edit Receipts Modal ── -->
+<div class="modal-overlay" id="bulk-edit-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">✏️ تعديل جماعي — <span id="bulk-edit-modal-count"></span></span>
+      <button class="modal-close" onclick="closeModal('bulk-edit-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:16px;background:var(--sand);padding:8px 12px;border-radius:8px">
+        ✅ فقط الحقول اللي هتملأها هتتعدل — الحقول الفاضية هتفضل زي ما هي
+      </p>
+      <div class="form-grid">
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-entry-date" onchange="toggleBEField('entry-date')"> تاريخ الإدخال</label>
+          <input type="date" id="be-entry-date" disabled style="opacity:.4">
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-loading-date" onchange="toggleBEField('loading-date')"> تاريخ التحميل</label>
+          <input type="date" id="be-loading-date" disabled style="opacity:.4">
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-supplier" onchange="toggleBEField('supplier')"> المورد (المقاول)</label>
+          <select id="be-supplier" disabled style="opacity:.4">
+            <option value="">-- اختر --</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-quarry" onchange="toggleBEField('quarry')"> الكسارة / المحجر</label>
+          <select id="be-quarry" disabled style="opacity:.4">
+            <option value="">-- اختر --</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-material" onchange="toggleBEField('material')"> الخامة</label>
+          <select id="be-material" disabled style="opacity:.4">
+            <option value="">-- اختر --</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-supply-type" onchange="toggleBEField('supply-type')"> نوع التوريد</label>
+          <select id="be-supply-type" disabled style="opacity:.4">
+            <option value="">-- اختر --</option>
+            <option value="full_supply">شامل</option>
+            <option value="transport_only">نولون فقط</option>
+            <option value="material_only">حجر فقط</option>
+            <option value="stone_transport">حجر + مشال</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-transport-price" onchange="toggleBEField('transport-price')"> سعر النقل</label>
+          <input type="number" id="be-transport-price" step="0.01" min="0" disabled style="opacity:.4" placeholder="0.00">
+        </div>
+
+        <div class="field">
+          <label><input type="checkbox" id="be-chk-material-price" onchange="toggleBEField('material-price')"> سعر الخامة</label>
+          <input type="number" id="be-material-price" step="0.01" min="0" disabled style="opacity:.4" placeholder="0.00">
+        </div>
+
+        <div class="field form-full">
+          <label><input type="checkbox" id="be-chk-notes" onchange="toggleBEField('notes')"> ملاحظات</label>
+          <textarea id="be-notes" rows="2" disabled style="opacity:.4" placeholder="ملاحظة مشتركة..."></textarea>
+        </div>
+
+      </div>
+      <div id="bulk-edit-progress" style="display:none;margin-top:12px;padding:10px;background:var(--sand);border-radius:8px;font-size:12px;color:var(--earth);text-align:center"></div>
+      <div class="modal-footer" style="padding:16px 0 0;border-top:1px solid var(--sand-d);margin-top:16px">
+        <button class="btn btn-primary" id="bulk-edit-save-btn" onclick="bulkEditSelected()">💾 تطبيق التعديل</button>
+        <button class="btn btn-secondary" onclick="closeModal('bulk-edit-modal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+
+<div id="toast"></div>
+
+
+<!-- ENV injected by Netlify Edge Function -->
+<script id="__env_script">window.__ENV = {};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
